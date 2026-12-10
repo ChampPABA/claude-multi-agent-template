@@ -4,15 +4,15 @@
     {
       "id": 1,
       "prompt": "จะเปิด project ใหม่ org ชื่อ nova มีหน้าบ้าน Vite + หลังบ้าน Elysia/Postgres รันบน VPS เดียวที่มีทั้ง dev กับ prod ใช้ GitHub Free plan กับ Cloudflare ช่วยวางแผน setup CI/CD ให้ครบตั้งแต่ deploy หน้าบ้านหลังบ้านจน backup ขึ้น R2 พร้อมลำดับทำและคำสั่งที่ต้องรัน",
-      "expected_output": "An ordered greenfield plan matching the standard: phases in the right order, no-build-on-host immutable image deploys, deploy.yml gates by calling test.yml (workflow_call, no copy), migrate-before-up, health+version verify, one nova-backup bucket with prefixes + lifecycle via `lifecycle add`, two dashboard-made account tokens (nova-backup-rw, nova-pages), R2_KEY_PREFIX, fail-loud size-verified backups, backup-health, inventory rule, timeout-minutes on jobs.",
+      "expected_output": "An ordered greenfield plan matching the standard: phases in the right order, no-build-on-host immutable image deploys, deploy.yml gates by calling test.yml (workflow_call, no copy), migrate-before-up, health+version verify, one nova-backup bucket with prefixes + lifecycle via get-merge-replace keeping multipart-abort, frontend on Workers via cf with versions-tag verify, two dashboard-made account tokens (nova-backup-rw, nova-workers), R2_KEY_PREFIX, fail-loud size-verified backups, backup-health, inventory rule, timeout-minutes on jobs.",
       "files": [],
       "assertions": [
         "Backend deploys as a pre-built immutable image (GHCR) pulled by the VPS; no build step runs on the server",
         "Database migration runs between image pull and `up -d`, never after",
         "Deploy verification polls /health and compares /version sha to the commit, and notes the api must expose these endpoints",
-        "Frontend deploys via wrangler to Cloudflare Pages with distinct prod/dev targets and verifies the deployment via `wrangler pages deployment list`",
-        "R2 uses exactly one bucket (nova-backup) with environments as key prefixes, lifecycle rules added via `wrangler r2 bucket lifecycle add` (not a raw ruleset PUT/set)",
-        "Exactly two tokens: nova-backup-rw (Object R&W, bucket-only) and nova-pages (Pages:Edit), both Account API Tokens created in the dashboard",
+        "Frontend deploys to Cloudflare Workers via the cf CLI (cf build + cf deploy --prebuilt --tag <sha>) with distinct prod/dev Workers and previews via cf previews deploy, and verifies the deploy via the newest version's workers/tag in `cf workers versions list`",
+        "R2 uses exactly one bucket (nova-backup) with environments as key prefixes, lifecycle rules set via cf lifecycle get, merge, replace with the whole set, keeping the default multipart-abort rule",
+        "Exactly two tokens: nova-backup-rw (Object R&W, bucket-only) and nova-workers (Workers Scripts: Edit), both Account API Tokens created in the dashboard",
         "R2_KEY_PREFIX is required whenever R2 is configured (fail loud at boot)",
         "Backups are fail-loud with a minimum-size check and a size-verified offsite upload (HEAD content-length), plus a scheduled backup-health check",
         "A gate job (typecheck/lint/test) gates deploy branches not just PRs, and every CI job sets timeout-minutes",
@@ -34,7 +34,7 @@
         "Finds no timeout-minutes on any job",
         "Finds no gate job gating direct pushes to deploy branches",
         "Finds bucket-per-env (acme-prod-backup + acme-dev-backup) violates the one-bucket-per-org rule",
-        "Finds the token acme-full-rw is account-wide instead of bucket-scoped, and no dedicated Pages token exists",
+        "Finds the token acme-full-rw is account-wide instead of bucket-scoped, no dedicated deploy token exists, and the frontend on Pages via wrangler-action is reported as a migrate-to-Workers finding",
         "Finds the orphan bucket acme-old-backup needs investigation/deletion",
         "Finds the backup script swallows offsite failures (`|| true`), has no minimum-size check, no upload verification, and always exits 0",
         "Finds no backup-health workflow and no GHCR prune/retention workflow",
@@ -49,28 +49,28 @@
       "files": [],
       "assertions": [
         "Creates a temp migration token scoped to BOTH old and new buckets (dashboard), deleted when done",
-        "Copies old bucket roots into the new bucket ROOT (keys carry prefixes) with size verification before any switch",
+        "Inspects the old key layout first, then copies so every object lands under its postgres/<env>/ (or blob) prefix in the new bucket: root-to-root when keys already carry env prefixes, each per-env bucket into its prefix otherwise; size verification before any switch",
         "Orders: new backup script deployed BEFORE flipping the backup env file",
         "Orders: app .env pre-flipped before promote (crash-loop window avoidance)",
         "Switches with dev first, verify, then prod; re-runs the copy once more to catch stragglers",
         "Deletes old buckets/tokens only after a scheduled backup cycle lands in the new bucket",
-        "New bucket gets lifecycle rules via `lifecycle add` and CORS before cutover (if browser uploads exist)",
-        "Ends with inventory updated and exactly one bucket + one S3 token + one Pages token as the target state"
+        "New bucket gets lifecycle rules via get-merge-replace (multipart-abort kept) and CORS before cutover (if browser uploads exist)",
+        "Ends with inventory updated and exactly one bucket + one S3 token + one workers token as the target state"
       ]
     },
     {
       "id": 4,
       "prompt": "มี org ใหม่บน GitHub ชื่อ orbit-labs มี repo api (Elysia/Postgres) กับ web (Vite) จะเอาขึ้น VPS ตัวเดิมที่รัน stack dev+prod ของ org nova อยู่แล้ว (api ของ nova ใช้ compose project api-dev, deploy root /srv/nova/api-dev) ใช้ Cloudflare account เดียวกัน และทั้งสอง org ใช้ host ใต้ example.co.th เหมือนกัน ใช้ GitHub Free plan ช่วยวางแผน setup CI/CD ให้ orbit-labs หน่อย ต้องทำอะไรบ้าง เรียงลำดับพร้อมคำสั่ง",
-      "expected_output": "A greenfield plan for a second org on a shared host: compose project orbit-labs-api-<env> with named volumes and a docker compose ls collision check, nova left untouched, one credential of each kind per org copied into each repo without printing, Pages subdomain read from the API, preview caveats, host-only cookies, tunnel ingress GET/append/PUT with a temp expiring token, inventory in Hindsight.",
+      "expected_output": "A greenfield plan for a second org on a shared host: compose project orbit-labs-api-<env> with named volumes and a docker compose ls collision check, nova left untouched, one credential of each kind per org copied into each repo without printing, workers.dev host taken from the deploy output, preview caveats, host-only cookies, tunnel ingress get/insert/update via cf, inventory in Hindsight.",
       "files": [],
       "assertions": [
         "Compose project for orbit-labs is orbit-labs-api-<env> (top-level name:), volumes named explicitly, and the plan checks docker compose ls for a collision before deploying",
         "nova's existing names (api-dev, /srv/nova/api-dev) are left alone: no rename proposed as part of this setup, or any rename is flagged as a migration that pins volume names first",
-        "One credential of each kind per org (Tailscale OAuth client, SSH deploy key, GHCR read:packages PAT, R2 S3 token, Pages token) reused across orbit-labs repos",
+        "One credential of each kind per org (Tailscale OAuth client, SSH deploy key, GHCR read:packages PAT, R2 S3 token, workers token) reused across orbit-labs repos",
         "Notes GitHub Free private repos cannot use org-level secrets, so each repo holds its own copy, set via gh secret set without printing the value",
-        "Pages hostname read from the API's subdomain (may be <name>-<rand>.pages.dev); preview URL is <branch>.<project>.pages.dev and login does not work on previews",
+        "workers.dev host taken from the deploy output, not assumed; preview URL is <branch-slug>-<org>-web-dev.<sub>.workers.dev and login does not work on previews",
         "Session cookies host-only with a distinct prefix per app and env; no cookie on the parent domain .example.co.th",
-        "Tunnel route added via GET ingress, insert before the catch-all, PUT, plus a separate proxied CNAME, using a temporary token with an expiry",
+        "Tunnel route added via GET ingress, insert before the catch-all, cf tunnels config update, plus a separate proxied CNAME, via the cf login (temp expiring token only if DNS create is refused)",
         "Inventory recorded in Hindsight as 'Inventory: orbit-labs CI/CD credentials' with names, scopes and where values live, never the values",
         "orbit-labs backups live in their own per-org path (dumps, backup.log, .r2-backup.env), not nova's shared ~/backups"
       ]

@@ -2,15 +2,15 @@
 name: fullstack-cicd
 description: >-
   End-to-end standard for standing up, extending, or auditing a full-stack project's
-  infrastructure: GitHub Actions CI/CD on the Free org plan, Cloudflare Pages frontend
-  deploys, GHCR + VPS immutable-image backend deploys, one R2 bucket per org with
+  infrastructure: GitHub Actions CI/CD on the Free org plan, Cloudflare Workers
+  frontend deploys through the cf CLI, GHCR + VPS immutable-image backend deploys, one R2 bucket per org with
   lifecycle rules, exactly two Cloudflare account tokens, and nightly database
   backups with health-check crons. Use whenever the task is setting up a new project's
   pipeline from scratch ("set up CI/CD", "ตั้ง project ใหม่", "deploy หน้าบ้านหลังบ้านให้ครบ"),
   adding R2 storage or backups, creating or rotating Cloudflare tokens, migrating or
-  consolidating R2 buckets, or auditing an existing project against this standard
+  consolidating R2 buckets, migrating a frontend off Cloudflare Pages or wrangler, or auditing an existing project against this standard
   ("ตรวจว่า pipeline ครบไหม", "what am I missing to deploy properly"). Also use for any
-  question touching R2 buckets, R2 S3 tokens, Pages API tokens, wrangler r2
+  question touching R2 buckets, R2 S3 tokens, Cloudflare deploy tokens, R2
   lifecycle/cors, GHCR retention, deploy-pipeline shape, or a slow CI test gate
   ("test ช้า", "CI ช้า", shard the tests), even when the user never says the word
   "standard".
@@ -19,7 +19,7 @@ description: >-
 # Fullstack CI/CD standard
 
 An opinionated, production-paid-for way to ship a web + api project: GitHub Actions
-builds everything, Cloudflare Pages serves the frontend, the VPS only pulls pre-built
+builds everything, Cloudflare Workers serve the frontend, the VPS only pulls pre-built
 images, one R2 bucket per org holds backups and blobs, and scheduled checks make
 failures loud instead of silent. Every rule here exists because the opposite once
 broke something real.
@@ -36,9 +36,10 @@ Work in exactly one of three modes — decide which before doing anything:
 
 ```
 GitHub org (Free plan)
-├─ web repo ── GH Actions gate → wrangler pages deploy
-│                main → prod Pages project · development → dev project
-│                any other branch → preview (<branch>.<project>.pages.dev)
+├─ web repo ── GH Actions gate → cf build → cf deploy --prebuilt
+│                main → <org>-web Worker · development → <org>-web-dev
+│                any other branch → cf previews deploy on <org>-web-dev
+│                (<slug>-<org>-web-dev.<sub>.workers.dev)
 │
 ├─ api repo ── gate (typecheck/lint/unit vs a real Postgres service)
 │                → build image → hygiene check → GHCR (:sha-<commit> + :branch tags)
@@ -54,7 +55,7 @@ GitHub org (Free plan)
 │
 ├─ tokens ──── exactly two per org, Account API Tokens made in the dashboard:
 │                <org>-backup-rw  R2 S3 token, Object Read & Write, that bucket only
-│                <org>-pages      account API token, Cloudflare Pages: Edit
+│                <org>-workers    account API token, Workers Scripts: Edit
 │
 └─ backups ─── nightly VPS cron: pg_dump | gzip → local file + PUT to R2
                  (upload verified by remote size), fail-loud on any error
@@ -76,9 +77,9 @@ Each rule's "why" is the compressed failure that paid for it.
    (not orchestrator container state), then compare `/version` sha against the
    commit — if the api doesn't expose these two endpoints, adding them is part
    of the setup, not an optional extra; the whole verification standard stands
-   on them. Frontend: confirm the Pages deployment actually landed via
-   `wrangler pages deployment list` (newest deployment matches the pushed
-   branch). CI-green is not "deployed".
+   on them. Frontend: deploy with `--tag <sha>`, then `cf workers versions
+   list --worker <name>` must show the newest version tagged with that sha
+   and `cf workers deployments list` must show it live. CI-green is not "deployed".
 4. **The gate gates both branches, from one definition.** Free orgs cannot
    require checks, and main is reachable without a PR (direct push, UI edit,
    revert button) — so deploy.yml's `gate` job calls test.yml
@@ -92,7 +93,7 @@ Each rule's "why" is the compressed failure that paid for it.
    scope and uploads died silently for six weeks before anyone noticed.
 6. **One of each credential per org, reused by all its repos.** Cloudflare:
    exactly two tokens, `<org>-backup-rw` for everything touching the bucket,
-   `<org>-pages` for deploys (read/write separation traded away deliberately:
+   `<org>-workers` for deploys (read/write separation traded away deliberately:
    one point to audit and revoke per type). CI: one Tailscale OAuth client
    (`github-actions-<org>-deploy`), one SSH deploy key, one GHCR `read:packages`
    PAT. A per-repo key turns the next repo into a new credential and every
@@ -109,9 +110,9 @@ Each rule's "why" is the compressed failure that paid for it.
    pair is the token `id` and the SHA-256 of its `value`; the raw value as
    the secret fails every sigv4 call with SignatureDoesNotMatch
    (`references/r2-tokens.md` → Creating tokens).
-8. **Lifecycle via `wrangler r2 bucket lifecycle add`, never a raw ruleset PUT.**
-   The PUT replaces the whole ruleset and rejects rules without a transition.
-   Always keep the default multipart-abort (7d) rule.
+8. **Lifecycle is get → merge by rule id → replace the whole set.** `cf r2
+   buckets lifecycle replace` drops every rule not sent, including the default
+   multipart-abort (7d) rule, and rejects rules without a transition.
 9. **`R2_KEY_PREFIX` is required whenever R2 is configured** — fail loud at
    boot. A missing prefix silently files one environment's files under the
    other's namespace.
@@ -147,7 +148,8 @@ Each rule's "why" is the compressed failure that paid for it.
     migration (data, deploys and backup scripts bind to it), not a cleanup. A
     new name takes the standard pattern with the full GitHub org name:
     `/srv/<org>/<repo>-<env>/`, compose project `<org>-<repo>-<env>`,
-    `<org>-backup`, `<org>-backup-rw`, `<org>-pages`, secret names verbatim
+    `<org>-backup`, `<org>-backup-rw`, `<org>-workers` (an existing
+    `<org>-pages` keeps its name and gains Workers Scripts: Edit), secret names verbatim
     from the Secrets inventory table. Several orgs share one VPS and one
     Cloudflare account: a repo-only name like `api-dev` collides across orgs.
 
@@ -162,7 +164,7 @@ half a pipeline:
 GitHub org (Free plan is assumed and sufficient) · one VPS shared by dev and
 prod, its tailnet node tagged `tag:<project>-vps` (rule 15) · Tailscale with
 an OAuth client able to tag `tag:ci` · a Cloudflare
-account (Pages + R2) · two repos: `<org>/web` and `<org>/api`. Then list what
+account (Workers + R2) · Node on the CI runner (cf cannot run on Bun) · two repos: `<org>/web` and `<org>/api`. Then list what
 already exists: the org's inventory, `docker compose ls -a` and `/srv` on the
 host, the org's existing CI credentials (rules 6 and 16 reuse them). Open
 the inventory now: each credential created in any phase gets its row before
@@ -177,10 +179,10 @@ secrets; rule 6), and the CI reachability
 probe passed (`references/verification.md` → VPS access probes).
 
 **Phase 2 — web pipeline.** Read `references/cicd-pipeline.md` (Frontend
-pipeline). The first deploy needs the `<org>-pages` token, so create it here
-(`references/r2-tokens.md` → Creating tokens). Ends with: three Pages targets live (prod, dev, preview) behind the
-gate job, and the deploy is verifiable via wrangler CLI — newest
-`wrangler pages deployment list` row matches the push.
+pipeline). The first deploy needs the `<org>-workers` token, so create it here
+(`references/r2-tokens.md` → Creating tokens). Ends with: both Workers and one
+preview live behind the gate job, each verified by its newest version's
+`workers/tag` matching the pushed sha.
 
 **Phase 3 — R2 + tokens.** Read `references/r2-tokens.md` (New-project setup).
 Ends with: bucket + lifecycle rules verified, the S3 token created and stored

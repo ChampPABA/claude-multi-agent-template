@@ -12,7 +12,7 @@ family:
 <org>-backup            the org's single bucket (structure = prefixes inside)
 <org>-backup-rw         the single R2 S3 token (Object Read & Write, that bucket only)
 <org>-backup-migration  temp token for consolidations; deleted when done
-<org>-pages             the single account API token (Pages: Edit)
+<org>-workers           the single account API token (Workers Scripts: Edit)
 ```
 
 Env/secret names that carry the credentials:
@@ -20,7 +20,7 @@ Env/secret names that carry the credentials:
 ```
 R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY   the S3 token (CI + deploy-root .env)
 R2_KEY_PREFIX                             env separator inside the shared bucket
-CLOUDFLARE_API_TOKEN                      wrangler-convention secret holding the Pages token
+CLOUDFLARE_API_TOKEN                      the secret cf reads, holding the workers token
 ```
 
 ## Bucket layout and lifecycle defaults
@@ -49,10 +49,18 @@ Rules the hard way taught:
   scope when buckets were recreated under new names; uploads were dead for six
   weeks before anyone noticed. One bucket = one thing to scope a token to, and
   the token survives environment restructuring.
-- **The lifecycle ruleset PUT replaces everything and rejects rules without a
-  transition.** Use `wrangler r2 bucket lifecycle add <bucket> <name> <prefix>`
-  (merges), verify with `lifecycle list`, and always keep the multipart-abort
-  rule that ships by default.
+- **Lifecycle replace sends the whole ruleset** and drops what it omits,
+  the default multipart-abort rule included; rules without a transition are
+  rejected. Merge by id, then verify with `lifecycle get`:
+
+  ```
+  NEW=$(cf r2 buckets lifecycle get <b> | jq --argjson r "$RULE" \
+    '[.rules[] | select(.id != $r.id)] + [$r]')
+  cf r2 buckets lifecycle replace <b> --rules "$NEW" --force
+  ```
+
+  `RULE` is one `{"id", "enabled": true, "conditions": {"prefix"},
+  "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": <seconds>}}}`.
 - **Two credentials per org, no more.** Read/write separation is traded away
   deliberately: audit and revoke happen at one point per type. If write-only
   hardening is ever needed again, split a read-only checker token off; nothing
@@ -69,10 +77,10 @@ the user who made it.
 1. **S3 token**: dashboard → R2 → Manage R2 API Tokens → Create Account API
    Token. Name `<org>-backup-rw`, permission Object Read & Write, scope: this
    bucket only (`<org>-backup`). Yields an access-key-id + secret pair.
-2. **Pages token**: Manage account → Account API tokens
+2. **Workers token**: Manage account → Account API tokens
    (`dash.cloudflare.com/<account>/api-tokens`) → Create Token
-   → custom. Name `<org>-pages`, permission Account → Cloudflare Pages → Edit,
-   this account only.
+   → custom. Name `<org>-workers`, permission Account → Workers Scripts → Edit,
+   this account only (enough for deploys and previews).
 
 Any temporary token (migration, tunnel edit) gets an explicit expiry at
 creation.
@@ -80,13 +88,13 @@ creation.
 A token made through `POST /accounts/{id}/tokens` instead: bucket scope is
 resource `com.cloudflare.edge.r2.bucket.<ACCOUNT_ID>_default_<bucket>` with
 permission group `Workers R2 Storage Bucket Item Write` (`default` = no
-jurisdiction); Pages is `Pages Write`. Its S3 pair is Access Key ID = the
+jurisdiction); the workers token is `Workers Scripts Write`. Its S3 pair is Access Key ID = the
 token `id`, Secret = `printf %s "$VALUE" | sha256sum | cut -d' ' -f1`. The raw
 `value` as the secret fails every sigv4 call with SignatureDoesNotMatch.
 
 Store the S3 pair as `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` in the VPS
 deploy-root `.env`s and as same-named GitHub secrets on every repo that needs
-them; store the Pages token as GitHub secret `CLOUDFLARE_API_TOKEN` on each web
+them; store the workers token as GitHub secret `CLOUDFLARE_API_TOKEN` on each web
 repo. Put the value in the password manager at creation: GitHub secrets cannot
 be read back. Distribute without printing (`cicd-pipeline.md` → Secrets
 inventory). Values never go into docs, chats or Hindsight — the inventory
@@ -99,27 +107,15 @@ rule BEFORE any browser traffic switches to it. A missing rule fails as a
 network `TypeError` (CORS-blocked), not a 403 — server-side tests pass and only
 a real browser UAT catches it.
 
-Set via a JSON file (R2-native lowercase keys, each rule nested in an
-`allowed` object, the whole thing wrapped in `{"rules": [...]}`):
-
-```json
-{
-  "rules": [
-    {
-      "allowed": {
-        "origins": ["https://app.example.com", "https://dev.example.com"],
-        "methods": ["PUT", "GET", "HEAD"],
-        "headers": ["content-type"]
-      },
-      "maxAgeSeconds": 3600
-    }
-  ]
-}
-```
+Set as a JSON array (R2-native lowercase keys, each rule nested in an
+`allowed` object); replace sends the whole set, then read it back:
 
 ```
-wrangler r2 bucket cors set <org>-backup --file cors.json
-wrangler r2 bucket cors list <org>-backup
+cf r2 buckets cors replace <org>-backup --force --rules '[{"allowed": {
+  "origins": ["https://app.example.com", "https://dev.example.com"],
+  "methods": ["PUT", "GET", "HEAD"], "headers": ["content-type"]},
+  "maxAgeSeconds": 3600}]'
+cf r2 buckets cors get <org>-backup
 ```
 
 ## The `R2_KEY_PREFIX` contract
@@ -133,18 +129,18 @@ weeks.
 
 ## New-project setup (ordered)
 
-1. **Bucket**: `wrangler r2 bucket create <org>-backup` (same location hint as
-   the org's other buckets).
-2. **Lifecycle**: add the rules from the table above one by one via
-   `lifecycle add`; verify with `lifecycle list` that every prefix rule is
-   present AND the multipart-abort default survived.
+1. **Bucket**: `cf r2 buckets create --name <org>-backup --location-hint <hint>`
+   (same hint as the org's other buckets).
+2. **Lifecycle**: merge the rules from the table above per the lifecycle rule;
+   verify with `lifecycle get` that every prefix rule is present AND the
+   multipart-abort default survived.
 3. **CORS** (only if browser uploads exist): set + list per above, before any
    cutover.
 4. **S3 token** (dashboard): per Creating tokens. Add the bucket and the
    token to the inventory and re-ingest the whole table (template below)
    BEFORE distributing it: a token used before its row exists is the next
    orphan. Then distribute to `.env`s and GitHub secrets.
-5. **Pages token** (dashboard): already made, and given its row, in Phase 2
+5. **Workers token** (dashboard): already made, and given its row, in Phase 2
    if the web pipeline came first; otherwise per Creating tokens, row first.
    GitHub secret `CLOUDFLARE_API_TOKEN` on the web repo.
 6. **Verify the token scope** with the sigv4 probe from `verification.md`:
@@ -163,7 +159,7 @@ loss. Read the whole runbook before starting.
    Read & Write, scoped to BOTH old and new buckets. It gets deleted at the
    end — that is what keeps the two-token end state true.
 3. **Copy**: `rclone copy` old bucket roots into the new bucket root. First
-   INSPECT the old key layout (`rclone lsd` / the REST listing from
+   INSPECT the old key layout (`rclone lsd` / `cf r2 objects list` from
    verification.md) and pick the mapping:
    - keys already carry env prefixes (`postgres/prod/...`) → root-to-root
      copy, keys land where lifecycle rules expect them;
@@ -193,7 +189,7 @@ loss. Read the whole runbook before starting.
     from the copy.
 11. **Update the inventory**: drop removed artifacts, add new ones, re-ingest
     the whole table.
-    Then verify the end state: exactly one bucket, one S3 token, one Pages
+    Then verify the end state: exactly one bucket, one S3 token, one workers
     token for the org.
 
 ## Inventory table template
@@ -209,7 +205,7 @@ it. Values never appear, only names, scopes, and where each lives:
 |---|---|---|---|---|---|
 | `<org>-backup` | bucket | prefix lifecycles per table above | everything below | R2 | n/a |
 | `<org>-backup-rw` | R2 S3 token (account) | Object R&W, this bucket only | backup cron, app, CI | VPS `.env`s, password manager | api |
-| `<org>-pages` | account API token | Pages: Edit | web deploys | password manager | every web repo |
+| `<org>-workers` | account API token | Workers Scripts: Edit | web deploys | password manager | every web repo |
 | `github-actions-<org>-deploy` | Tailscale OAuth client | auth_keys, `tag:ci` | SSH-touching workflows | password manager | every api repo |
 | `VPS_SSH_KEY` | SSH deploy key | `<VPS_USER>` on the VPS | deploy, health | password manager, VPS `authorized_keys` | every api repo |
 | `GHCR_PULL_TOKEN` | GitHub PAT | `read:packages` | deploy pull step | password manager | every api repo |

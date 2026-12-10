@@ -34,7 +34,7 @@ queues instead — a cancelled gate would block the deploy.
 
 - Trigger: push to any branch, with `paths-ignore: ['**.md', '.gitignore',
   'LICENSE']` — docs-only pushes deploy nothing.
-- `concurrency: group: cf-pages-${{ github.ref_name }}`,
+- `concurrency: group: cf-web-${{ github.ref_name }}`,
   `cancel-in-progress: false` — deploys queue, never vanish.
 - **gate** job: `if: github.ref_name == 'development' || github.ref_name == 'main'`,
   `uses: ./.github/workflows/test.yml` — the whole PR gate (typecheck + lint +
@@ -52,41 +52,53 @@ queues instead — a cancelled gate would block the deploy.
   Runs when the gate passed or was skipped; a failed/cancelled gate deploys
   nothing. The leading `!` must stay quoted — bare, YAML parses it as a tag.
 
-- Deploy step is `cloudflare/wrangler-action` with:
+- Deploy steps run the `cf` CLI (`npm i -D cf @cloudflare/vite-plugin`, the
+  plugin in `vite.config.ts`), with `CLOUDFLARE_API_TOKEN` (the `<org>-workers`
+  token) and `CLOUDFLARE_ACCOUNT_ID` in env: with several accounts on the
+  token, cf refuses to guess. One committed `cloudflare.config.ts` names both Workers:
 
-  ```
-  apiToken:   ${{ secrets.CLOUDFLARE_API_TOKEN }}     # the <org>-pages token
-  accountId:  ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-  command:    pages deploy <build-output> \
-               --project-name=${{ github.ref_name == 'main' && '<org>-web' || '<org>-web-dev' }} \
-               --branch=${{ github.ref_name }}
+  ```ts
+  export default defineConfig(({ mode }) => ({ worker: {
+    name: mode === "production" ? "<org>-web" : "<org>-web-dev",
+    compatibilityDate: "<yyyy-mm-dd>",
+    assets: { notFoundHandling: "single-page-application" },
+  } }));
   ```
 
-  Two Pages projects: prod (`main`) and dev (everything else); any non-dev
-  branch under the dev project is a preview at `<branch>.<project>.pages.dev`.
+  main and development: `npx cf build --mode <production|development>`, then
+  `npx cf deploy --prebuilt --mode <same> --tag ${{ github.sha }}`. Any other
+  branch: `npx cf previews deploy --mode development --preview-name ${{ github.ref_name }}`
+  (no `--tag`); `feat/x` becomes `feat-x-<org>-web-dev.<sub>.workers.dev`.
+  `--mode` also reaches `vite build`, so `.env.<mode>` applies. cf fails on
+  the Bun runtime: `bun run` / `bun x cf` work because its bin runs on Node,
+  `bun x --bun cf` does not, so the runner needs Node.
   Login does not work on previews: it needs web and api on one registrable
-  domain (`app-dev.example.co.th` ↔ `api-dev.example.co.th`), and `pages.dev`
+  domain (`app-dev.example.co.th` ↔ `api-dev.example.co.th`), and `workers.dev`
   is cross-site. Session cookies stay host-only with a cookie prefix per app
   and env: a cookie on a parent domain that hosts several apps (another org's
   included) is sent to all of them, and dev and prod share its name.
-- A project name taken globally gets `<name>-<rand>.pages.dev`: read
-  `subdomain` from the API (`GET /accounts/<id>/pages/projects/<name>`),
-  never assume `<name>.pages.dev`. A custom domain added via the API needs its
-  own CNAME to that subdomain; it answers 522 until the first deploy.
+- The host is `<worker>.<account-subdomain>.workers.dev`: take it from the
+  deploy output, never assume it. A custom domain must sit in a zone on
+  Cloudflare (nameservers moved); a client who refuses that is the one reason
+  to stay on Pages, whose custom domains work by CNAME. 20,000 files per
+  version on Free, as on Pages.
+- SPA fallback answers 200 with `index.html` for any missing path, a missing
+  asset included: smoke tests assert on content (the sha, a known asset), never
+  on status alone.
 - Build-time env differs per branch (e.g. `VITE_API_URL`: empty on main where
   prod hostname is baked in, `secrets.DEV_API_URL` otherwise). Write it
   `${{ github.ref_name != 'main' && secrets.DEV_API_URL || '' }}`: in the
   `main && '' || dev` form the empty string is falsy, so prod builds against
   the dev api.
 - **Verify the deploy landed** — a green build job proves the upload ran, not
-  that Pages serves it. Final step in build-deploy (or the audit probe):
-
-  ```
-  wrangler pages deployment list --project-name=<org>-web[-dev]
-  ```
-
-  The newest row must match the pushed branch (and the deploy time this run);
-  anything else is a failed deploy. Same token as the deploy step.
+  that the Worker serves it. Final step in build-deploy (or the audit probe):
+  `npx cf workers versions list --worker <org>-web[-dev]` — the newest version's
+  `workers/tag` must equal the pushed sha, and `cf workers deployments list
+  --worker <name>` must show that version at 100%. Same token as the deploy.
+- **Migrating a Pages project**: follow
+  https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/,
+  keep the same hostnames, move DNS / the custom domain last, and delete the
+  Pages project only after the Worker serves prod.
 
 **web repo secrets:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
 `DEV_API_URL`.
@@ -466,8 +478,8 @@ critical path or the org nears the 2,000 free minutes.
 | api | `GHCR_PULL_TOKEN` | PAT `read:packages` only (the prune uses `GITHUB_TOKEN`) | the deploy's "Pull, migrate and switch" step only |
 | api | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | the `<org>-backup-rw` S3 token | backup-health / checks that read R2 |
 | api | `PROBE_<ENV>_EMAIL` / `PROBE_<ENV>_PASSWORD` | a probe login per environment | Probes workflow (authenticated probes) |
-| web | `CLOUDFLARE_API_TOKEN` | the `<org>-pages` token | wrangler-action |
-| web | `CLOUDFLARE_ACCOUNT_ID` | account id | wrangler-action |
+| web | `CLOUDFLARE_API_TOKEN` | the `<org>-workers` token | cf |
+| web | `CLOUDFLARE_ACCOUNT_ID` | account id | cf |
 | web | `DEV_API_URL` | dev api origin | dev/preview builds |
 
 On the VPS the same R2 token values live in the deploy-root `.env`s (both
@@ -617,16 +629,15 @@ existing `container_name: ${PROJECT_NAME}_db` stays, backup scripts exec by it.
   `VPS_SSH_KEY`; prove the CI path with the reachability probe
   (`verification.md` → VPS access probes), not by reading the ACL.
 
-### Tunnel routes via the API
+### Tunnel routes via cf
 
-- Token: Account → Cloudflare Tunnel: Edit + Zone → DNS: Edit (wrangler's
-  OAuth can read tunnels but not write them or DNS). Temporary, with an
-  expiry: Tunnel Edit cannot be scoped to one tunnel, so it reaches every
-  org's tunnel on the account.
-- `PUT /accounts/<id>/cfd_tunnel/<tunnel-id>/configurations` replaces the
-  whole ingress: GET it, insert the new host before the catch-all rule, PUT
-  the result. Match the existing service form (`http://localhost:<port>`).
-- The DNS record is a separate call: CNAME `<host>` → `<tunnel-id>.cfargotunnel.com`,
+- `cf auth login` can write tunnels and DNS, so no extra token. If a DNS
+  create is refused anyway, use a temp token (Tunnel: Edit + DNS: Edit) with
+  an expiry: it cannot be scoped to one tunnel and reaches every org's.
+- `cf tunnels config update <id> --tunnel-config-ingress '<json>'` replaces the
+  whole ingress: `cf tunnels config get <id>`, insert the new host before the
+  catch-all rule, send the result. Match the existing service form (`http://localhost:<port>`).
+- The DNS record is a separate call (`cf dns records create`): CNAME `<host>` → `<tunnel-id>.cfargotunnel.com`,
   proxied. The host answers 502 until the app is up; expected.
 - Hostnames stay one level under the zone (`orbit-api-dev.example.co.th`, not
   `api.orbit.example.co.th`): the free Universal SSL certificate covers

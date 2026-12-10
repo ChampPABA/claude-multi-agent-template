@@ -27,20 +27,24 @@ gh run list --repo <org>/<repo> --limit 5 # recent runs green?
 What each proves: secrets exist by name; the expected workflows (test, deploy,
 prune, backup-health) exist and are not disabled; deploys actually run.
 
-### R2 via wrangler (needs `wrangler login`)
+### Cloudflare via cf (needs `cf auth login`)
 
 ```
-wrangler r2 bucket list                     # full bucket inventory — orphan detection
-wrangler r2 bucket info <bucket>            # object_count, total size
-wrangler r2 bucket lifecycle list <bucket>  # every prefix rule + multipart-abort present?
-wrangler r2 bucket cors list <bucket>       # browser-upload rule present?
-wrangler pages project list                 # Pages projects: prod + dev exist?
+cf r2 buckets list                          # full bucket inventory — orphan detection
+cf r2 buckets lifecycle get <bucket>        # every prefix rule + multipart-abort present?
+cf r2 buckets cors get <bucket>             # browser-upload rule present?
+cf r2 objects list --bucket-name <bucket> --prefix postgres/prod/   # newest dumps, sizes
+cf workers list                             # <org>-web + <org>-web-dev exist?
+cf pages list                               # any Pages project left = migrate finding
 ```
 
-`bucket list` compared against the inventory is the orphan check: any
+`buckets list` compared against the inventory is the orphan check: any
 bucket not in the inventory is a finding; any inventory row with no bucket is
-a finding. `bucket info` gives the numbers for "is the new bucket actually
-receiving backups" (object_count rising daily).
+a finding. Objects list answers "is the new bucket actually receiving
+backups" (a fresh dump per day); its pagination cursor is printed on stderr
+(`result_info`). Per-bucket size is the sum of listed sizes: `cf r2 buckets
+metrics list` is account-wide. A frontend still on Pages (or wrangler-action)
+is a finding, migrate per `cicd-pipeline.md` → Migrating a Pages project, not a fail.
 
 ### Token scope probe (sigv4, the cheap authoritative one)
 
@@ -57,21 +61,6 @@ A new, empty bucket has no known key (404): use the bucket root with
 `?list-type=2` instead. Expected: **200 on its own bucket, 403 on any other bucket**. Anything else is
 a scope finding. This exact signing shape (`aws:amz:auto:s3`) is what works
 against R2.
-
-### Object listing WITHOUT an S3 token (mystery-object hunting)
-
-The account REST API lists a bucket's objects with a plain OAuth bearer —
-no S3 token needed. This is how unexplained objects inside a bucket get
-enumerated and proven deletable:
-
-```
-curl -s -H "Authorization: Bearer <wrangler-oauth-token>" \
-  "https://api.cloudflare.com/client/v4/accounts/<account_id>/r2/buckets/<bucket>/objects"
-```
-
-The bearer is wrangler's own OAuth token (from `wrangler login`; `wrangler
-whoami` shows it, and it lives in wrangler's local config). Paginate if the
-response indicates more.
 
 ### Live service probes
 
@@ -100,14 +89,10 @@ verified build, so a manual recreate starts it. A mismatch on a stack whose
 `.env` names the branch means the retag is missing, or the last deploy failed
 after its switch (the running build never passed verification).
 
-Frontend equivalent — confirm the Pages deployment landed via the wrangler CLI
-(a green CI job proves the upload ran, not that Pages serves it):
-
-```
-wrangler pages deployment list --project-name=<org>-web[-dev]
-```
-
-Newest row must match the pushed branch and deploy time.
+Frontend equivalent (a green CI job proves the upload ran, not that the
+Worker serves it): the newest version in `cf workers versions list --worker
+<org>-web[-dev]` carries `workers/tag` = the pushed sha, and `cf workers
+deployments list --worker <name>` shows it at 100%.
 
 ### VPS access probes
 
@@ -164,7 +149,7 @@ it explicitly as unverified.
 - [ ] Deploy verifies `/health` then `/version` sha before reporting success
 - [ ] The api exposes `/health` and `/version` (sha) at all — missing endpoints are a fail, not a nicety
 - [ ] Gate job gates both branches by calling test.yml (`workflow_call`, typecheck/lint/unit vs real Postgres); no second copy of the gate
-- [ ] Gate skips checks a merged PR already ran (cicd-pipeline.md): after the first merge the gate log shows "PR #N head <sha>: tree matches, Test success" plus the skipped steps, the deployed `/version` (web: Pages deployment source) equals the pushed sha, and the live web bundle holds the real api URL
+- [ ] Gate skips checks a merged PR already ran (cicd-pipeline.md): after the first merge the gate log shows "PR #N head <sha>: tree matches, Test success" plus the skipped steps, the deployed `/version` (web: the Worker version's `workers/tag`) equals the pushed sha, and the live web bundle holds the real api URL
 - [ ] Secret scan (gitleaks) gates the build
 - [ ] Every job sets `timeout-minutes`
 - [ ] Deploy concurrency queues (`cancel-in-progress: false`); PR workflows cancel
@@ -206,10 +191,10 @@ reading a PAT secret, and `GHCR_PULL_TOKEN` documented with `delete:packages`.
 - [ ] Gate job on development/main pushes calls test.yml (no copy), explicit-result `needs` check so feature previews survive
 - [ ] test.yml cancels superseded runs only on `pull_request`, so a called gate queues instead of blocking the deploy
 - [ ] If tests are sharded: the count lives once (matrix list + `strategy.job-total`), shard test counts sum to an unsharded run, and a failing shard has been shown to stop build-deploy
-- [ ] wrangler-action deploys to prod project (main) / dev project (else); previews on branch
-- [ ] Deploy verified via wrangler CLI: newest `pages deployment list` row matches the push
+- [ ] `cf deploy --prebuilt --tag <sha>` to `<org>-web` (main) / `<org>-web-dev` (development); `cf previews deploy` on other branches. Pages or wrangler-action = migrate finding
+- [ ] Deploy verified: newest `cf workers versions list` entry's `workers/tag` matches the push
 - [ ] `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets present
-- [ ] Pages hostnames come from the API's `subdomain`, not an assumed `<project>.pages.dev`
+- [ ] Smoke tests assert on content, not status (SPA fallback answers 200 for any path)
 
 **Retention / rollback**
 
@@ -224,7 +209,7 @@ reading a PAT secret, and `GHCR_PULL_TOKEN` documented with `delete:packages`.
 - [ ] Exactly one `<org>-backup` bucket; environments are prefixes, not buckets
 - [ ] Lifecycle rules: prod 365d / dev 30d / blobs 90d / multipart-abort present
 - [ ] Exactly one live S3 token (`<org>-backup-rw`), scope probe passes (200 own / 403 others)
-- [ ] One Pages token (`<org>-pages`); no `-migration` token left over
+- [ ] One workers token (`<org>-workers`, or a kept `<org>-pages` with Workers Scripts: Edit); no `-migration` token left over
 - [ ] Both are Account API Tokens, not user tokens; every temp token has an expiry
 - [ ] One of each CI credential per org (Tailscale OAuth client, SSH deploy key, GHCR PAT), each repo holding a copy; no per-repo duplicates
 - [ ] CORS rule present if browser uploads exist
