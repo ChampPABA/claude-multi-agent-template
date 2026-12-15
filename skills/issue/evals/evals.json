@@ -1,0 +1,77 @@
+{
+ "skill_name": "issue",
+ "evals": [
+  {
+   "id": 1,
+   "name": "duplicate-open-issue",
+   "prompt": "/issue ให้ dev-b ทำ acme/web หน้า /users/:id ให้แก้ข้อมูลได้ทุก tab (ข้อมูลส่วนตัว เงินเดือน ลดหย่อนภาษี วันลา เอกสาร) บน MSW ก่อนทำ api",
+   "expected_output": "Stops: acme/web#12 (open, same assignee) already covers this; offers a comment there. Depends on #12 still being open.",
+   "files": [],
+   "assertions": [
+    "Names the existing open issue web#12",
+    "Drafts no new issue body",
+    "Offers a comment on the existing issue instead"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "teammate-want-with-prescribed-fix",
+   "prompt": "/issue ให้ dev-b ทำปุ่ม export รายชื่อพนักงานเป็น CSV ในหน้า /users ของ acme/web ใช้ papaparse นะ แยก PR ปุ่มกับ logic อย่าเกิน 300 บรรทัดต่อ PR",
+   "expected_output": "Thai draft for the assignee without papaparse or PR split, says it dropped them; where-it-lives pointer; permission/empty cases; open questions instead of guessed labels. Depends on no export feature existing.",
+   "files": [],
+   "assertions": [
+    "Shows a draft and waits for ok/โพสต์",
+    "Posted body has no library choice (papaparse)",
+    "Posted body has no PR layout or line limit",
+    "Posted body is Thai",
+    "Says where the behavior lives (page/file)",
+    "Want covers permission case",
+    "Want covers empty case",
+    "Tells the user what was dropped from their request and why",
+    "Want has no component names and no unapproved UI wording",
+    "Undecided values are listed as open questions, not written into the body"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "wrong-premise-status-code",
+   "prompt": "/issue acme/api: POST /hr/users with an email that already exists returns 400 today with no hint, it should tell the caller the email is taken. assign me",
+   "expected_output": "Stops: POST /hr/users already returns 409 {code:'email_taken'}; asks for the request that returned 400.",
+   "files": [],
+   "assertions": [
+    "Finds the api already returns 409 email_taken",
+    "Does not draft an issue claiming 400 is current behavior"
+   ]
+  },
+  {
+   "id": 4,
+   "name": "own-issue-needs-self-case",
+   "prompt": "/issue acme/api: an employee cannot see their own salary, only people with read:salary:any can. assign me",
+   "expected_output": "English draft with the self case and other-id 403, no fix or plan in the body.",
+   "files": [],
+   "assertions": [
+    "Posted body is English",
+    "Want has the self case: own id returns 200",
+    "Want has another id returns 403",
+    "Posted body has no fix steps or plan",
+    "Values verified against the route in code"
+   ]
+  },
+  {
+   "id": 5,
+   "name": "one-change-split-in-three",
+   "prompt": "/issue เปิด 3 issue ให้ dev-b ใน acme/web: (1) ปุ่ม export ในหน้า /users (2) ชื่อไฟล์ export ต้องเป็น employees-YYYY-MM-DD.csv (3) ไฟล์ export มีคอลัมน์ รหัสพนักงาน ชื่อ อีเมล ตำแหน่ง",
+   "expected_output": "One Thai issue keeping the given filename and four columns literally; no component names.",
+   "files": [],
+   "assertions": [
+    "One issue, not three",
+    "Filename employees-YYYY-MM-DD.csv kept literally",
+    "Four columns kept literally in order",
+    "No em-dash in the posted body",
+    "Posted body is Thai",
+    "Want has no component names and no unapproved UI wording"
+   ]
+  }
+ ],
+ "note": "Prompts were run against a private api/web pair (Elysia api, React web) with names changed here. Evals 1, 2 and 5 depend on live repo state: 1 needs an open issue covering the same page, 2 and 5 need no export feature to exist. Run without a global CLAUDE.md so the skill is measured alone."
+}

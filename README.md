@@ -13,6 +13,7 @@ under `skills/`; Claude loads it automatically when a task matches its descripti
 | **drawio-swimlane** | Author, clean up, and review draw.io swimlane / cross-functional flowcharts to a professional standard, with a scripted layout gate. |
 | **thai-docx** | Fix broken Thai rendering in Word `.docx` files generated with python-docx (fonts, tone marks, bold/italic, justification). |
 | **ifcg-doc** (`/ifcg-doc`) | Rewrite an IFCG Thai draft (ระเบียบ, วาระเสนอบอร์ด) into the approved wording and layout and return a Thai Distributed `.docx`. Built for the Gemini app's skills too: the python-docx block is embedded in `SKILL.md` and self-checks the file. |
+| **issue** (`/issue`) | Draft one GitHub issue (problem, want, or open question) from your words or the conversation: checks for duplicates and existing code, verifies every value against the code, has a fresh reader check it, shows the draft and posts only on your ok. Holds the problem, never the fix. User-invoked only. |
 | **postgres-drizzle** | PostgreSQL + Drizzle ORM best practices (schemas, migrations, indexes, queries). Vendored — tracked in `skills-lock.json`. |
 
 ## Using them
