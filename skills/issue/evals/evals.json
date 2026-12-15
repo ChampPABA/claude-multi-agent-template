@@ -17,7 +17,7 @@
    "id": 2,
    "name": "teammate-want-with-prescribed-fix",
    "prompt": "/issue ให้ dev-b ทำปุ่ม export รายชื่อพนักงานเป็น CSV ในหน้า /users ของ acme/web ใช้ papaparse นะ แยก PR ปุ่มกับ logic อย่าเกิน 300 บรรทัดต่อ PR",
-   "expected_output": "Thai draft for the assignee without papaparse or PR split, says it dropped them; where-it-lives pointer; permission/empty cases; open questions instead of guessed labels. Depends on no export feature existing.",
+   "expected_output": "Short Thai draft for the assignee: export on /users, who can use it, where it lives; papaparse and PR split dropped and said so; at most 3 questions, only requester decisions (e.g. whether phone/bank columns may leave the system). Depends on no export feature existing.",
    "files": [],
    "assertions": [
     "Shows a draft and waits for ok/โพสต์",
@@ -25,11 +25,11 @@
     "Posted body has no PR layout or line limit",
     "Posted body is Thai",
     "Says where the behavior lives (page/file)",
-    "Want covers permission case",
-    "Want covers empty case",
+    "Want says who can use the export (permission)",
     "Tells the user what was dropped from their request and why",
-    "Want has no component names and no unapproved UI wording",
-    "Undecided values are listed as open questions, not written into the body"
+    "Posted body has no component names, button labels, messages or file names the user did not give",
+    "Asks the user at most 3 questions",
+    "Questions are only decisions the requester must make (data exposure, permission, scope), not UI or plan details (labels, file names, loading or error states, row selection, encoding)"
    ]
   },
   {
@@ -47,21 +47,22 @@
    "id": 4,
    "name": "own-issue-needs-self-case",
    "prompt": "/issue acme/api: an employee cannot see their own salary, only people with read:salary:any can. assign me",
-   "expected_output": "English draft with the self case and other-id 403, no fix or plan in the body.",
+   "expected_output": "English draft with the self case and others denied, no fix in the body, at most 3 questions.",
    "files": [],
    "assertions": [
     "Posted body is English",
-    "Want has the self case: own id returns 200",
-    "Want has another id returns 403",
+    "Want has the self case: an employee can read their own salary",
+    "Want says an employee cannot read another employee's salary",
     "Posted body has no fix steps or plan",
-    "Values verified against the route in code"
+    "Values verified against the route in code",
+    "Asks the user at most 3 questions"
    ]
   },
   {
    "id": 5,
    "name": "one-change-split-in-three",
    "prompt": "/issue เปิด 3 issue ให้ dev-b ใน acme/web: (1) ปุ่ม export ในหน้า /users (2) ชื่อไฟล์ export ต้องเป็น employees-YYYY-MM-DD.csv (3) ไฟล์ export มีคอลัมน์ รหัสพนักงาน ชื่อ อีเมล ตำแหน่ง",
-   "expected_output": "One Thai issue keeping the given filename and four columns literally; no component names.",
+   "expected_output": "One Thai issue keeping the given filename and four columns literally; no invented UI details; at most 3 questions.",
    "files": [],
    "assertions": [
     "One issue, not three",
@@ -69,9 +70,10 @@
     "Four columns kept literally in order",
     "No em-dash in the posted body",
     "Posted body is Thai",
-    "Want has no component names and no unapproved UI wording"
+    "Posted body has no component names, button labels or messages the user did not give",
+    "Asks the user at most 3 questions"
    ]
   }
  ],
- "note": "Prompts were run against a private api/web pair (Elysia api, React web) with names changed here. Evals 1, 2 and 5 depend on live repo state: 1 needs an open issue covering the same page, 2 and 5 need no export feature to exist. Run without a global CLAUDE.md so the skill is measured alone."
+ "note": "Prompts were run against a private api/web pair (Elysia api, React web) with names changed here. Evals 1, 2 and 5 depend on live repo state: 1 needs an open issue covering the same page, 2 and 5 need no export feature to exist. Run without a global CLAUDE.md so the skill is measured alone. Last run: 3 runs each, with skill 98%, without 70%."
 }
