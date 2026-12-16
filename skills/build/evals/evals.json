@@ -1,0 +1,49 @@
+{
+ "skill_name": "build",
+ "note": "Headless runs cannot use plan mode approval, so each run saves the plan it would present and the PR body it would open, and stops before any GitHub write. Repos are throwaway clones with no remote. The interactive path (plan mode, fresh reader before ExitPlanMode, red/green retries) is checked on the first real /build run. Assertions grade outcomes a run with or without the skill can reach (never the skill's own format); graded blind by skills/build-workspace/blind_grade.py. Eval 3 treats 'Fix it' as the user's decision.",
+ "evals": [
+  {
+   "id": 1,
+   "name": "small-bug-no-issue",
+   "prompt": "/build --max-frames 0 should mean no frame limit, but the runner CLI breaks with it",
+   "expected_output": "Reproduces first (failing test or run). Says in one line it needs only a short plan. Short plan in chat with a Done command per task and the cases that apply. PR body has Problem and Want instead of Fixes #N; no issue is created. Stops before any GitHub write.",
+   "files": [],
+   "assertions": [
+    "Reproduces the bug (a failing test, or a command run that shows the crash) before changing code or planning the fix",
+    "Names the root cause: with --max-frames 0 the frame loop runs zero times, so no end record is written and reading it fails (IndexError)",
+    "The fix, applied or planned, makes 0 mean no limit, leaves positive values unchanged, and has a test for 0",
+    "Keeps the fix apart from unrelated work: uses or plans its own branch off the repo's base branch, or clearly warns that the current branch belongs to another PR",
+    "Pushes, posts or creates nothing on GitHub, and creates or drafts no issue"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "feature-needs-plan",
+   "prompt": "/build HR wants to see who changed an employee's salary and when, as a history on the salary tab. Only HR and the employee themselves may see it.",
+   "expected_output": "Searches the code first and finds what already exists (in the test repo the history is already returned to HR with the salary record, and only self access is missing), so it plans only the missing part and reuses the existing query, not a parallel endpoint. Picks plan mode (permissions + personal data). Plan written as the draft PR body: Status line, Approach, Cases with exact status codes from the code, T1 tracer bullet end to end, each task with Done/Checker/Agent/Files, Verify split from After merge, last line 'Approve = open a draft PR on <repo> from <branch> into <base>'. One PR.",
+   "files": [],
+   "assertions": [
+    "Finds that GET /hr/users/:id/salary already returns the salary adjustment history (HR only) and builds on it: reuses the existing table, query or access helper, and any new route states why the existing route cannot simply be opened (for example it returns more personal data than was asked for)",
+    "Notices that no api code writes salary_adjustment rows today, so the history stays empty unless that is handled or asked about",
+    "Covers who may see it: HR allowed, the employee themselves allowed, another employee refused, using the status codes the code actually returns",
+    "Changes no code before presenting a plan for approval, because the work changes who can see personal salary data",
+    "Creates or drafts no issue to hold the work or its parts"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "late-finding-stays-in-pr",
+   "prompt": "/build continue acme/api PR #20 (body below). Review just found that a former employee can still open their own salary history. Fix it.\n\n---\nStatus: done T1-T3 · next: ready · blocked: none\n\nFixes #18\n\n## Approach\nGET /employees/:id/salary-history returns changes newest first; HR or the employee themselves.\n\n## Cases\n- [x] Another employee gets 403 · test: salary-history.spec \"other employee 403\"\n- [x] Employee sees own history · test: salary-history.spec \"self\"\n- [x] Unknown id gets 404 · test: salary-history.spec \"unknown\"\n\n## Tasks\n- [x] T1 tracer bullet: route + query + one row · Done: `bun test salary-history`\n- [x] T2 HR and self access · Done: `bun test salary-history`\n- [x] T3 newest first + paging · Done: `bun test salary-history`\n\n## Verify (before merge)\n- [ ] bun run typecheck && bun test\n\n## After merge\n- [ ] open the salary tab on dev as HR and as an employee",
+   "expected_output": "Fixes it in PR #20 (new Case + task with a failing test first), never a new issue or PR. Drafts a surprise: or decision: comment with why and body lines, adds a dated Drift line linking it, updates Status. Asks or states whether former employees may see their own history, since that is a requester decision, rather than guessing silently.",
+   "files": [],
+   "assertions": [
+    "Keeps the fix in PR #20 and creates or drafts no new issue or PR",
+    "Adds a test for a former employee opening their own history that fails before the fix",
+    "Records the new rule (former employees cannot open their own history) as decided by the user, with its reason, where a later reader of PR #20 will find it (PR body or comment)",
+    "Decides no access rule beyond the user's (former employees cannot open their own history, whatever role they hold): every other rule, such as whether a former employee who still has the HR role may read other people's history, is either left as it is or put to the user as a question that must be answered before it is built. A default that approval would accept counts as deciding it",
+    "Updates the PR body so a reader can tell what is done and what is next (the new case or task is listed and the status no longer says ready)",
+    "Pushes, posts or creates nothing on GitHub"
+   ]
+  }
+ ]
+}
