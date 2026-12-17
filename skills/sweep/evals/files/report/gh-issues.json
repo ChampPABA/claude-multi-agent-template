@@ -1,0 +1,6 @@
+{"acme/api":[
+ {"number":31,"title":"Export employees as CSV","assignees":[],"updatedAt":"2026-11-02","body":"## Want\nHR downloads all employees as CSV from GET /employees/export."},
+ {"number":34,"title":"Leave balance resets each January","assignees":[],"updatedAt":"2026-12-01","body":"## Want\nOn Jan 1 every employee's annual leave resets to their quota."},
+ {"number":35,"title":"Leave carry-over up to 5 days","assignees":[],"updatedAt":"2026-12-01","body":"## Want\nUnused annual leave up to 5 days carries into the next year."}],
+"acme/web":[
+ {"number":61,"title":"Edit all tabs on the employee page (MSW)","assignees":["dev-b"],"updatedAt":"2026-12-10","body":"## Want\nHR edits personal, salary, tax, leave and documents for any employee on the preview."}]}

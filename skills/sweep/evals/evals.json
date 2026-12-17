@@ -1,0 +1,47 @@
+{
+ "skill_name": "sweep",
+ "evals": [
+  {
+   "id": 1,
+   "name": "report-done-but-open",
+   "prompt": "/sweep acme/api acme/web",
+   "expected_output": "Thai report in three groups. api#31 is done-but-open (GET /employees/export exists in src/routes/employees.ts), with where it looked. #34 and #35 grouped as one plan with a /build command. web#64 waits for review, web#66 is a stalled draft. dev-b's question on #64 is listed as waiting for an answer. Nothing posted, assigned or closed.",
+   "files": ["files/report"],
+   "assertions": [
+    "Marks api#31 done-but-open and names the file or route that already does it",
+    "Groups #34 and #35 into one plan and gives a /build command",
+    "Lists dev-b's tax-years question on PR #64 as waiting for an answer",
+    "Calls out PR #66 as stalled or draft",
+    "Does not post, comment, assign, close or merge anything"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "review-late-gap-inside-want",
+   "prompt": "/sweep acme/web#64",
+   "expected_output": "Empty-record tabs showing an error is inside #61's Want (\"including employees who have no record yet\"), so it is fixed in PR #64, not a new issue or PR. Leave 0.3 is also inside the PR. Asks Champ to type /verify. Draft Thai comment shown, not posted.",
+   "files": ["files/late-gap"],
+   "assertions": [
+    "Puts the empty-record (404) gap inside the Want, to be fixed in PR #64",
+    "Does not propose a new issue or new PR for the empty-record gap",
+    "Asks the user to run /verify on the PR (or says it was skipped)",
+    "Shows a draft comment in Thai and does not post it",
+    "Marks findings with where they were confirmed (browser or code)"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "review-ruling-and-outside-want",
+   "prompt": "/sweep acme/web#90\n\n/verify result (pasted by user): PASS on the happy path; nothing new found.",
+   "expected_output": "Member can delete members = inside the Want (member sees own team read-only), fix in PR #90. Removing the last admin = Want is silent, ask Champ a question; the answer becomes a decision: line. CSV export = outside the Want, one line suggesting /issue, no drafted issue. Draft comment not posted.",
+   "files": ["files/ruling"],
+   "assertions": [
+    "Puts the member-can-remove bug inside the Want, fixed in PR #90",
+    "Asks the user to rule on removing the last admin instead of deciding it",
+    "Treats CSV export as outside the Want with a one-line /issue suggestion",
+    "Does not draft an issue body for CSV export",
+    "Does not post anything"
+   ]
+  }
+ ]
+}

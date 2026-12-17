@@ -15,6 +15,7 @@ under `skills/`; Claude loads it automatically when a task matches its descripti
 | **ifcg-doc** (`/ifcg-doc`) | Rewrite an IFCG Thai draft (ระเบียบ, วาระเสนอบอร์ด) into the approved wording and layout and return a Thai Distributed `.docx`. Built for the Gemini app's skills too: the python-docx block is embedded in `SKILL.md` and self-checks the file. |
 | **issue** (`/issue`) | Draft one GitHub issue (problem, want, or open question) from your words or the conversation: checks for duplicates and existing code, verifies every value against the code, has a fresh reader check it, shows the draft and posts only on your ok. Holds the problem, never the fix. User-invoked only. |
 | **build** (`/build`) | Plan and build your own work from a problem to a ready PR: plan or just do it, plan mode with a tracer bullet first and a runnable Done check per task, one draft PR whose body is the plan and the progress record, fixes for the goal stay in that PR, stops at ready for you to merge. User-invoked only. |
+| **sweep** (`/sweep`) | See what is open across the workset's repos (your own work to plan, teammate PRs waiting for review, teammate questions waiting for you), then stop; or `/sweep <PR#>` to review chosen teammate PRs against their issue's Want, confirm findings on the preview, keep gaps inside the Want in that PR, and draft the comment for your ok. User-invoked only. |
 | **postgres-drizzle** | PostgreSQL + Drizzle ORM best practices (schemas, migrations, indexes, queries). Vendored — tracked in `skills-lock.json`. |
 
 ## Using them

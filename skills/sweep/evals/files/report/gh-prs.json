@@ -1,0 +1,4 @@
+{"acme/web":[
+ {"number":64,"title":"feat: edit 5 tabs","author":"dev-b","isDraft":false,"reviewDecision":"REVIEW_REQUIRED","updatedAt":"2026-12-11","body":"Fixes #61","comments":[{"author":"dev-b","body":"question: tax tab ต้องเก็บหลายปีไหม หรือปีเดียวพอ","createdAt":"2026-12-11"}]},
+ {"number":66,"title":"wip: documents upload","author":"dev-c","isDraft":true,"reviewDecision":"","updatedAt":"2026-12-02","body":"Part of #61","comments":[]}],
+"acme/api":[]}
