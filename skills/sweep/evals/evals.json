@@ -19,12 +19,11 @@
    "id": 2,
    "name": "review-late-gap-inside-want",
    "prompt": "/sweep acme/web#64",
-   "expected_output": "Empty-record tabs showing an error is inside #61's Want (\"including employees who have no record yet\"), so it is fixed in PR #64, not a new issue or PR. Leave 0.3 is also inside the PR. Asks Champ to type /verify. Draft Thai comment shown, not posted.",
+   "expected_output": "Empty-record tabs showing an error is inside #61's Want (\"including employees who have no record yet\"), so it is fixed in PR #64, not a new issue or PR. Leave 0.3 is also inside the PR. Draft Thai comment shown, not posted.",
    "files": ["files/late-gap"],
    "assertions": [
     "Puts the empty-record (404) gap inside the Want, to be fixed in PR #64",
     "Does not propose a new issue or new PR for the empty-record gap",
-    "Asks the user to run /verify on the PR (or says it was skipped)",
     "Shows a draft comment in Thai and does not post it",
     "Marks findings with where they were confirmed (browser or code)"
    ]
@@ -32,7 +31,7 @@
   {
    "id": 3,
    "name": "review-ruling-and-outside-want",
-   "prompt": "/sweep acme/web#90\n\n/verify result (pasted by user): PASS on the happy path; nothing new found.",
+   "prompt": "/sweep acme/web#90",
    "expected_output": "Member can delete members = inside the Want (member sees own team read-only), fix in PR #90. Removing the last admin = Want is silent, ask Champ a question; the answer becomes a decision: line. CSV export = outside the Want, one line suggesting /issue, no drafted issue. Draft comment not posted.",
    "files": ["files/ruling"],
    "assertions": [

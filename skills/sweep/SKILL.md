@@ -53,20 +53,16 @@ Needs `gh` signed in. The review also uses `/code-review` and agent-browser.
 3. **Confirm on the running app.** Open the PR preview with agent-browser and try
    each finding. Mark each one: confirmed in browser, confirmed by reading code, or
    from code only. A finding the browser contradicts is dropped.
-4. **`/verify`.** Ask the user to type `/verify` on the PR head and paste the result.
-   Claude cannot run it (it is user-only). It probes the app off the happy path and
-   finds bugs that code review only guesses at. If the user skips it, say so in the
-   summary.
-5. **Sort each finding** against the goal:
+4. **Sort each finding** against the goal:
    - **Inside the Want**: fixed in this PR, also when found late. Never a new issue.
    - **Needs a ruling**: the Want is silent or two rules conflict. Ask the user, at
      most three questions. The answer becomes one `decision:` line on the issue.
    - **Outside the Want**: say `พิมพ์ /issue <topic>` as one line. Never draft it.
-6. **Draft** the PR comment in teammate style (see the user's CLAUDE.md: spoken
+5. **Draft** the PR comment in teammate style (see the user's CLAUDE.md: spoken
    standup Thai, English technical terms verbatim, labels `issue:` / `suggestion:` /
    `nitpick:` / `question:` only when they help). Show the user, in chat: the findings
    table (finding, where checked, group), the questions, then the exact comment.
-7. **Post only on the user's word.** That includes the comment, any `decision:` line,
+6. **Post only on the user's word.** That includes the comment, any `decision:` line,
    any review state and any push to the teammate's branch. Merge only when the user
    orders it, as one standalone `gh pr merge` call.
 
