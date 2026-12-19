@@ -150,7 +150,10 @@ an issue just to have a number to link.
   CI is green and review has no critical finding, without asking again. Into `main`
   an up-front approval does not count: ask the user once before merging (where a hook
   already prompts at merge time, that prompt is the one ask). Never approve your own
-  PR, and never run `gh pr ready` and `gh pr merge` in one command. After the merge, watch the deploy run once
+  PR, and never run `gh pr ready` and `gh pr merge` in one command. A feature merges
+  into `development` as a squash; a commit series rebase-merges, after dropping the
+  empty start commit. After the merge, delete the local and remote branch and remove
+  its worktree if it has one, then watch the deploy run once
   and report pass or fail with the log. After-merge boxes are ticked when those checks
   are done on the deployed environment.
 

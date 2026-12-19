@@ -59,9 +59,10 @@ Needs `gh` signed in. The review also uses `/code-review` and agent-browser.
      most three questions. The answer becomes one `decision:` line on the issue.
    - **Outside the Want**: one line offering an issue for it. When the user says yes,
      run the issue skill; never draft an issue body outside it.
-5. **Draft** the PR comment in teammate style (see the user's CLAUDE.md: spoken
-   standup Thai, English technical terms verbatim, labels `issue:` / `suggestion:` /
-   `nitpick:` / `question:` only when they help). Show the user, in chat: the findings
+5. **Draft** the PR comment in teammate style: Thai as spoken in a standup, English
+   technical terms verbatim, plain facts ("แก้ X"). No pronouns or forms of address
+   (พี่, น้อง, ผม, คุณ), no ครับ/ค่ะ/นะ, no formal connectives, no em-dash. Labels
+   `issue:` / `suggestion:` / `nitpick:` / `question:` only when they help. Show the user, in chat: the findings
    table (finding, where checked, group), the questions, then the exact comment.
 6. **Post only on the user's word.** That includes the comment, any `decision:` line,
    any review state and any push to the teammate's branch. Merge only when the user
