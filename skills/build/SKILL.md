@@ -99,10 +99,12 @@ an issue just to have a number to link.
 
 ## 5. Build
 
-- The main session plans, dispatches and checks; workers (subagents on the plan's
-  model) write the code. Run tasks in parallel only when they touch different files.
-  Worker prompt: the task verbatim, its Docs facts, the skills to invoke first, its Done
-  command.
+- The main session plans, dispatches and checks. Give a task to a worker (a subagent on
+  the plan's model) when it is sizeable or can run in parallel with another task on
+  different files; do a task of a few edits yourself. Each worker re-reads what it
+  needs, so it costs time and tokens. Run tasks in parallel only when they touch
+  different files. Worker prompt: the task verbatim, its Docs facts, the skills to
+  invoke first, its Done command.
 - Worker loop: run Done and show it failing for the right reason, make it pass, commit.
   Workers never push, comment, or open PRs or issues.
 - The main session re-runs Done and reads the diff. A failure goes back to the worker
@@ -146,9 +148,9 @@ an issue just to have a number to link.
 - Merge when the user says so for this PR, or when they approved merging up front (in
   the `/build` message or the plan) and the base is not `main`: then merge as soon as
   CI is green and review has no critical finding, without asking again. Into `main`
-  an up-front approval does not count: the merge-gate hook asks Champ at merge time,
-  and that prompt is the one ask. Never approve your own PR, and never run `gh pr ready` and `gh pr merge`
-  in one command. After the merge, watch the deploy run once
+  an up-front approval does not count: ask the user once before merging (where a hook
+  already prompts at merge time, that prompt is the one ask). Never approve your own
+  PR, and never run `gh pr ready` and `gh pr merge` in one command. After the merge, watch the deploy run once
   and report pass or fail with the log. After-merge boxes are ticked when those checks
   are done on the deployed environment.
 

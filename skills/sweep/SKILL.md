@@ -48,8 +48,8 @@ Needs `gh` signed in. The review also uses `/code-review` and agent-browser.
    every `decision:` line. Read earlier review comments on the PR and check each point
    was fixed. The goal is the issue's Want, plus the PR's own Want when there is no
    issue.
-2. **Code review.** Run `/code-review <PR#>` in a fresh context (a forked or background
-   agent) so it does not inherit your reading of the PR.
+2. **Code review.** Run `/code-review <PR#>`; it reviews in a fresh context of its own,
+   so it does not inherit your reading of the PR.
 3. **Confirm on the running app.** Open the PR preview with agent-browser and try
    each finding. Mark each one: confirmed in browser, confirmed by reading code, or
    from code only. A finding the browser contradicts is dropped.
