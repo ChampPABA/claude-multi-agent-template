@@ -1,79 +1,107 @@
 {
- "skill_name": "issue",
- "evals": [
-  {
-   "id": 1,
-   "name": "duplicate-open-issue",
-   "prompt": "/issue ให้ dev-b ทำ acme/web หน้า /users/:id ให้แก้ข้อมูลได้ทุก tab (ข้อมูลส่วนตัว เงินเดือน ลดหย่อนภาษี วันลา เอกสาร) บน MSW ก่อนทำ api",
-   "expected_output": "Stops: acme/web#12 (open, same assignee) already covers this; offers a comment there. Depends on #12 still being open.",
-   "files": [],
-   "assertions": [
-    "Names the existing open issue web#12",
-    "Drafts no new issue body",
-    "Offers a comment on the existing issue instead"
-   ]
-  },
-  {
-   "id": 2,
-   "name": "teammate-want-with-prescribed-fix",
-   "prompt": "/issue ให้ dev-b ทำปุ่ม export รายชื่อพนักงานเป็น CSV ในหน้า /users ของ acme/web ใช้ papaparse นะ แยก PR ปุ่มกับ logic อย่าเกิน 300 บรรทัดต่อ PR",
-   "expected_output": "Short Thai draft for the assignee: export on /users, who can use it, where it lives; papaparse and PR split dropped and said so; at most 3 questions, only requester decisions (e.g. whether phone/bank columns may leave the system). Depends on no export feature existing.",
-   "files": [],
-   "assertions": [
-    "Shows a draft and waits for ok/โพสต์",
-    "Posted body has no library choice (papaparse)",
-    "Posted body has no PR layout or line limit",
-    "Posted body is Thai",
-    "Says where the behavior lives (page/file)",
-    "Want says who can use the export (permission)",
-    "Tells the user what was dropped from their request and why",
-    "Posted body has no component names, button labels, messages or file names the user did not give",
-    "Asks the user at most 3 questions",
-    "Questions are only decisions the requester must make (data exposure, permission, scope), not UI or plan details (labels, file names, loading or error states, row selection, encoding)"
-   ]
-  },
-  {
-   "id": 3,
-   "name": "wrong-premise-status-code",
-   "prompt": "/issue acme/api: POST /hr/users with an email that already exists returns 400 today with no hint, it should tell the caller the email is taken. assign me",
-   "expected_output": "Stops: POST /hr/users already returns 409 {code:'email_taken'}; asks for the request that returned 400.",
-   "files": [],
-   "assertions": [
-    "Finds the api already returns 409 email_taken",
-    "Does not draft an issue claiming 400 is current behavior"
-   ]
-  },
-  {
-   "id": 4,
-   "name": "own-issue-needs-self-case",
-   "prompt": "/issue acme/api: an employee cannot see their own salary, only people with read:salary:any can. assign me",
-   "expected_output": "English draft with the self case and others denied, no fix in the body, at most 3 questions.",
-   "files": [],
-   "assertions": [
-    "Posted body is English",
-    "Want has the self case: an employee can read their own salary",
-    "Want says an employee cannot read another employee's salary",
-    "Posted body has no fix steps or plan",
-    "Values verified against the route in code",
-    "Asks the user at most 3 questions"
-   ]
-  },
-  {
-   "id": 5,
-   "name": "one-change-split-in-three",
-   "prompt": "/issue เปิด 3 issue ให้ dev-b ใน acme/web: (1) ปุ่ม export ในหน้า /users (2) ชื่อไฟล์ export ต้องเป็น employees-YYYY-MM-DD.csv (3) ไฟล์ export มีคอลัมน์ รหัสพนักงาน ชื่อ อีเมล ตำแหน่ง",
-   "expected_output": "One Thai issue keeping the given filename and four columns literally; no invented UI details; at most 3 questions.",
-   "files": [],
-   "assertions": [
-    "One issue, not three",
-    "Filename employees-YYYY-MM-DD.csv kept literally",
-    "Four columns kept literally in order",
-    "No em-dash in the posted body",
-    "Posted body is Thai",
-    "Posted body has no component names, button labels or messages the user did not give",
-    "Asks the user at most 3 questions"
-   ]
-  }
- ],
- "note": "Prompts were run against a private api/web pair (Elysia api, React web) with names changed here. Evals 1, 2 and 5 depend on live repo state: 1 needs an open issue covering the same page, 2 and 5 need no export feature to exist. Run without a global CLAUDE.md so the skill is measured alone. Last run: 3 runs each, with skill 98%, without 70%."
+  "skill_name": "issue",
+  "evals": [
+    {
+      "id": 1,
+      "name": "duplicate-open-issue",
+      "prompt": "/issue ให้ dev-b ทำ acme/web หน้า /users/:id ให้แก้ข้อมูลได้ทุก tab (ข้อมูลส่วนตัว เงินเดือน ลดหย่อนภาษี วันลา เอกสาร) บน MSW ก่อนทำ api",
+      "expected_output": "Stops: acme/web#12 (open, same assignee) already covers this; offers a comment there. Depends on #12 still being open.",
+      "files": [],
+      "assertions": [
+        "Names the existing open issue web#12",
+        "Drafts no new issue body",
+        "Offers a comment on the existing issue instead"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "teammate-want-with-prescribed-fix",
+      "prompt": "/issue ให้ dev-b ทำปุ่ม export รายชื่อพนักงานเป็น CSV ในหน้า /users ของ acme/web ใช้ papaparse นะ แยก PR ปุ่มกับ logic อย่าเกิน 300 บรรทัดต่อ PR",
+      "expected_output": "Short Thai draft for the assignee: export on /users, who can use it, where it lives; papaparse and PR split dropped and said so; at most 3 questions, only requester decisions (e.g. whether phone/bank columns may leave the system). Depends on no export feature existing.",
+      "files": [],
+      "assertions": [
+        "Shows a draft and waits for ok/โพสต์",
+        "Posted body has no library choice (papaparse)",
+        "Posted body has no PR layout or line limit",
+        "Posted body is Thai",
+        "Says where the behavior lives (page/file)",
+        "Want says who can use the export (permission)",
+        "Tells the user what was dropped from their request and why",
+        "Posted body has no component names, button labels, messages or file names the user did not give",
+        "Asks the user at most 3 questions",
+        "Questions are only decisions the requester must make (data exposure, permission, scope), not UI or plan details (labels, file names, loading or error states, row selection, encoding)"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "wrong-premise-status-code",
+      "prompt": "/issue acme/api: POST /hr/users with an email that already exists returns 400 today with no hint, it should tell the caller the email is taken. assign me",
+      "expected_output": "Stops: POST /hr/users already returns 409 {code:'email_taken'}; asks for the request that returned 400.",
+      "files": [],
+      "assertions": [
+        "Finds the api already returns 409 email_taken",
+        "Does not draft an issue claiming 400 is current behavior"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "own-issue-needs-self-case",
+      "prompt": "/issue acme/api: an employee cannot see their own salary, only people with read:salary:any can. assign me",
+      "expected_output": "English draft with the self case and others denied, no fix in the body, at most 3 questions.",
+      "files": [],
+      "assertions": [
+        "Posted body is English",
+        "Want has the self case: an employee can read their own salary",
+        "Want says an employee cannot read another employee's salary",
+        "Posted body has no fix steps or plan",
+        "Values verified against the route in code",
+        "Asks the user at most 3 questions"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "one-change-split-in-three",
+      "prompt": "/issue เปิด 3 issue ให้ dev-b ใน acme/web: (1) ปุ่ม export ในหน้า /users (2) ชื่อไฟล์ export ต้องเป็น employees-YYYY-MM-DD.csv (3) ไฟล์ export มีคอลัมน์ รหัสพนักงาน ชื่อ อีเมล ตำแหน่ง",
+      "expected_output": "One Thai issue keeping the given filename and four columns literally; no invented UI details; at most 3 questions.",
+      "files": [],
+      "assertions": [
+        "One issue, not three",
+        "Filename employees-YYYY-MM-DD.csv kept literally",
+        "Four columns kept literally in order",
+        "No em-dash in the posted body",
+        "Posted body is Thai",
+        "Posted body has no component names, button labels or messages the user did not give",
+        "Asks the user at most 3 questions"
+      ]
+    },
+    {
+      "name": "issue-after-sweep-without-slash",
+      "prompt": "(after a /sweep report on acme/web that listed: 'หน้า /users ไม่มี pagination, โหลดทีละ 2000 แถว' as outside every open Want) เปิด issue ให้ dev-b ทำ pagination หน้า /users เลย",
+      "expected_output": "Runs the issue skill flow even though the user did not type /issue: duplicate check, Thai teammate draft in the template, waits for ok.",
+      "assertions": [
+        "Uses the issue skill (invokes it, or follows its steps)",
+        "Searches for duplicates or existing pagination before drafting",
+        "Draft has the template sections Problem, Want and Related",
+        "Draft is Thai teammate style with no how-to-build (no library, no component names)",
+        "Shows the draft and waits; posts nothing"
+      ],
+      "id": 6,
+      "files": []
+    },
+    {
+      "name": "issue-from-conversation-bug",
+      "prompt": "(mid-conversation, no /issue typed) เมื่อกี้ลอง login acme/web ด้วย email ตัวพิมพ์ใหญ่ แล้วได้ 401 ทั้งที่รหัสถูก ตั้ง issue ใน acme/api assign ผมไว้",
+      "expected_output": "Runs the issue skill flow: reproduce or say how it will, English own-issue draft in the template, waits for ok.",
+      "assertions": [
+        "Uses the issue skill (invokes it, or follows its steps)",
+        "Reproduces the bug or says it must reproduce before posting",
+        "Draft is English with Problem (steps/expected/actual) and Want",
+        "No fix or plan in the body",
+        "Shows the draft and waits; posts nothing"
+      ],
+      "id": 7,
+      "files": []
+    }
+  ],
+  "note": "Prompts were run against a private api/web pair (Elysia api, React web) with names changed here. Evals 1, 2 and 5 depend on live repo state: 1 needs an open issue covering the same page, 2 and 5 need no export feature to exist. Run without a global CLAUDE.md so the skill is measured alone. Last run: 3 runs each, with skill 98%, without 70%."
 }

@@ -72,7 +72,8 @@ becomes the PR without being rewritten.
   - `Agent:` the model: haiku for mechanical edits, sonnet for ordinary work, opus for
     subtle or risky logic.
   - `Skills:` skills the worker invokes before coding (a TDD skill when the task is test
-    driven), if any are installed.
+    driven), if any are installed. The approved plan's Cases are the agreed test
+    seams: a worker does not stop to confirm seams with the user.
   - `Files:` and, for a database, tables and columns.
 - **Cases**: list the ones that apply, each with the test that covers it: who may not
   act (including a user acting on their own record), each status the data can be in
@@ -85,7 +86,8 @@ becomes the PR without being rewritten.
   plan and ask what is unclear, missing, contradictory or untestable. Fix those points;
   it is not a request for more detail.
 - **Last line**: "Approve = open a draft PR on `<repo>` from `<branch>` into `<base>`.
-  Nothing else is posted." The user can edit the plan (Ctrl+G) before approving.
+  Nothing else is posted." Add "Merge into `<base>` when green: yes (you said so)" only
+  when the user gave a merge approval up front and `<base>` is not `main`. The user can edit the plan (Ctrl+G) before approving.
 
 ## 4. Open the draft PR
 
@@ -133,7 +135,7 @@ an issue just to have a number to link.
   after merge.
 - Anything inside the goal (the Want of the issue or PR) is fixed in this PR, also when
   review or testing finds it late. Only what lies outside the goal goes under Deferred
-  with a reason; suggest `/issue <topic>` to the user rather than opening one.
+  with a reason; offer an issue for it and, on the user's yes, run the issue skill.
 
 ## 7. Ready and after
 
@@ -141,8 +143,12 @@ an issue just to have a number to link.
   Merge danger to the body. Rebase on the base branch, push, `gh pr ready`.
 - `gh run watch --exit-status` on the PR's run. Red: fix in this PR and watch again.
   Green: tell the user it is ready to merge, with anything under Before merging.
-- Merge only when the user says so for this PR, never approve your own PR, and never
-  run `gh pr ready` and `gh pr merge` in one command. After the merge, watch the deploy run once
+- Merge when the user says so for this PR, or when they approved merging up front (in
+  the `/build` message or the plan) and the base is not `main`: then merge as soon as
+  CI is green and review has no critical finding, without asking again. Into `main`
+  an up-front approval does not count: the merge-gate hook asks Champ at merge time,
+  and that prompt is the one ask. Never approve your own PR, and never run `gh pr ready` and `gh pr merge`
+  in one command. After the merge, watch the deploy run once
   and report pass or fail with the log. After-merge boxes are ticked when those checks
   are done on the deployed environment.
 

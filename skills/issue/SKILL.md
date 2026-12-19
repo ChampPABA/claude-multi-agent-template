@@ -1,7 +1,6 @@
 ---
 name: issue
-description: Draft one GitHub issue (a problem, a want, or a question waiting on someone) from what the user typed or from the conversation so far, check it is not a duplicate or already built, show it, and post only on the user's word. Runs only when the user types /issue.
-disable-model-invocation: true
+description: Draft one GitHub issue (a problem, a want, or a question waiting on someone) from what the user typed or from the conversation so far, check it is not a duplicate or already built, show it, and post only on the user's word. Use whenever an issue is about to be written, including when the user asks for an issue in any words without typing /issue, or after /sweep or /build points at work outside the goal.
 argument-hint: "[what is wrong or wanted] [@assignee] [owner/repo]"
 ---
 
@@ -39,8 +38,10 @@ bug, a want, or a question.
    problem clear, is it clear when it is done, does anything say how to build it. Fix
    those three things only; it is not a request for more detail.
 6. **Show and wait.** Reply in Thai: one line on what you checked, any questions from
-   step 4, then the exact title and body with repo and assignee. Post when the user says
-   ok or โพสต์; after posting, give the URL.
+   step 4, then the exact title and body with repo and assignee. Post when the user approves,
+   in any words; after posting, give the URL. An approval given up front counts for an
+   issue assigned to the user (show it with the URL after posting); one assigned to
+   someone else is always shown first.
 
 ## Template
 

@@ -57,7 +57,8 @@ Needs `gh` signed in. The review also uses `/code-review` and agent-browser.
    - **Inside the Want**: fixed in this PR, also when found late. Never a new issue.
    - **Needs a ruling**: the Want is silent or two rules conflict. Ask the user, at
      most three questions. The answer becomes one `decision:` line on the issue.
-   - **Outside the Want**: say `พิมพ์ /issue <topic>` as one line. Never draft it.
+   - **Outside the Want**: one line offering an issue for it. When the user says yes,
+     run the issue skill; never draft an issue body outside it.
 5. **Draft** the PR comment in teammate style (see the user's CLAUDE.md: spoken
    standup Thai, English technical terms verbatim, labels `issue:` / `suggestion:` /
    `nitpick:` / `question:` only when they help). Show the user, in chat: the findings
